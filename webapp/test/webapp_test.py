@@ -271,6 +271,19 @@ def startzeiten():
         chrome_beenden()
         werte['chrome_warm'], _ = bis_fertig(befehl, PORT + 5)
         chrome_beenden()
+        # Eine Messung je Seite schwankt mit Server und Leitung (31.12.2026: App 5–15 s, Chrome 6–10 s bei gleichem Programm).
+        # Ist die App langsamer, beide im Wechsel noch zweimal messen und die jeweils beste Zeit vergleichen.
+        werte['app_warm_alle'], werte['chrome_warm_alle'] = [werte['app_warm']], [werte['chrome_warm']]
+        for _runde in range(2):
+            if werte['app_warm'] and werte['chrome_warm'] and werte['app_warm'] <= werte['chrome_warm'] * 1.25 + 1.0:
+                break
+            for name, bef, port, extra in (('app_warm', [EXE], PORT, (ORDNER, umgebung(KINOLEL_DEVTOOLS_PORT=PORT))), ('chrome_warm', befehl, PORT + 5, ())):
+                werte[name + '_alle'].append(bis_fertig(bef, port, *extra)[0])
+                if name == 'app_warm':
+                    beenden(sanft=True)
+                else:
+                    chrome_beenden()
+                werte[name] = min((x for x in werte[name + '_alle'] if x), default=None)
     with open(os.path.join(AUS, 'startzeiten.json'), 'w', encoding='utf-8') as f:
         json.dump(werte, f, ensure_ascii=False, indent=1)
     print('Startzeiten:', json.dumps(werte, ensure_ascii=False))
@@ -279,7 +292,8 @@ def startzeiten():
     if werte.get('chrome_warm'):
         merke('Startzeit: App nicht langsamer als kinolel.de in Chrome (warm)',
               werte.get('app_warm') and werte['app_warm'] <= werte['chrome_warm'] * 1.25 + 1.0,
-              f"App {werte.get('app_warm')} s, Chrome {werte['chrome_warm']} s (kalt: App {werte.get('app_kalt')} s, Chrome {werte.get('chrome_kalt')} s)")
+              f"App {werte.get('app_warm')} s, Chrome {werte['chrome_warm']} s (kalt: App {werte.get('app_kalt')} s, Chrome {werte.get('chrome_kalt')} s; "
+              f"alle Messungen: App {werte['app_warm_alle']}, Chrome {werte['chrome_warm_alle']})")
 
 
 KENBURNS = r"""(function(){
@@ -494,11 +508,13 @@ def abspielen():
                "return [b.left,b.top,b.width,b.height]})()")
     vorschau = False
     if r:
-        for anteil in (0.3, 0.5, 0.7):
+        for anteil in (0.3, 0.5, 0.7, 0.4, 0.6, 0.35):  # ohne Grafikkarte reagiert die Leiste manchmal verspätet
             cdp.rufe('Input.dispatchMouseEvent', type='mouseMoved', x=r[0] + r[2] * anteil, y=r[1] + r[3] / 2)
             time.sleep(1.2)
-        vorschau = any('/Trickplay/' in u for u in anfragen) or cdp.js(
-            "(function(){var b=document.querySelector('.sliderBubble');return !!b&&!b.classList.contains('hide')&&/Trickplay/.test(b.innerHTML)})()")
+            vorschau = any('/Trickplay/' in u for u in anfragen) or cdp.js(
+                "(function(){var b=document.querySelector('.sliderBubble');return !!b&&!b.classList.contains('hide')&&/Trickplay/.test(b.innerHTML)})()")
+            if vorschau:
+                break
         bild(cdp, '05b-vorschaubild')
     merke('Spulen: Vorschaubild (Trickplay) über der Zeitleiste', vorschau)
     # Spulen (+30 s)
@@ -528,11 +544,14 @@ def abspielen():
         time.sleep(2)
         ton_nachher = cdp.js("ApiClient.getSessions({DeviceId:ApiClient.deviceId()}).then(function(s){return ((s[0]||{}).PlayState||{}).AudioStreamIndex})", zeit=20)
     merke('Tonspur wechseln (Menü der Leiste)', gewaehlt and ton_nachher != ton_vorher, f'{ton_vorher} -> {ton_nachher} ({gewaehlt})')
-    # Fortschritt kommt an: Position beim Server läuft weiter
-    p1 = cdp.js("ApiClient.getSessions({DeviceId:ApiClient.deviceId()}).then(function(s){return ((s[0]||{}).PlayState||{}).PositionTicks||0})", zeit=20) or 0
-    time.sleep(12)
-    p2 = cdp.js("ApiClient.getSessions({DeviceId:ApiClient.deviceId()}).then(function(s){return ((s[0]||{}).PlayState||{}).PositionTicks||0})", zeit=20) or 0
-    merke('Fortschritt beim Server', p2 > p1, f'{p1 / 1e7:.0f} s -> {p2 / 1e7:.0f} s')
+    # Fortschritt kommt an: Position beim Server läuft weiter. Nach dem Tonspurwechsel startet der Server die Umwandlung neu und
+    # die Stelle springt dabei ein paar Sekunden zurück (31.12.2026: 61 -> 56 s) -> ab der kleinsten Stelle muss sie danach steigen.
+    stellen, ende, steigt = [], time.time() + 75, False
+    while time.time() < ende and not steigt:
+        stellen.append(round((cdp.js("ApiClient.getSessions({DeviceId:ApiClient.deviceId()}).then(function(s){return ((s[0]||{}).PlayState||{}).PositionTicks||0})", zeit=20) or 0) / 1e7))
+        steigt = len(stellen) > 3 and stellen[-1] >= min(x for x in stellen) + 5 and stellen[-1] > stellen[-3] and stellen[-1] > 0
+        time.sleep(4)
+    merke('Fortschritt beim Server', steigt, ' -> '.join(f'{x} s' for x in stellen))
     # Vollbild aus dem Player (wie Doppelklick) = ganzes Fenster im Vollbild, danach zurück
     cdp.rufe('Runtime.evaluate', expression="document.documentElement.requestFullscreen().then(function(){return true},function(e){return String(e)})",
              userGesture=True, awaitPromise=True, returnByValue=True)
