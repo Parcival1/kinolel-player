@@ -17,6 +17,8 @@
   pre { margin: 0 0 10px; font: 12px/1.45 Consolas, monospace; color: #c9cce0; white-space: pre-wrap; user-select: text; }
   .fortschritt { height: 6px; border-radius: 3px; background: rgba(154, 164, 255, .18); overflow: hidden; margin: 6px 0 12px; display: none; }
   .fortschritt div { height: 100%; width: 0; background: #9aa4ff; transition: width .2s; }
+  .menge { text-align: right; color: #c9cce0; font-variant-numeric: tabular-nums; }
+  .menge:empty { display: none; }
   .knoepfe { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
   button { font: inherit; font-weight: 600; border-radius: 999px; padding: 9px 20px; border: 1px solid rgba(255, 255, 255, .14);
            background: transparent; color: #e8eaf6; cursor: pointer; }
@@ -29,6 +31,7 @@
     <h1 id="titel"></h1>
     <div id="inhalt"></div>
     <div class="fortschritt" id="fortschritt"><div></div></div>
+    <div class="menge" id="menge"></div>
     <div class="knoepfe" id="knoepfe"></div>
   </div>
   <script src="dialog.js"></script>

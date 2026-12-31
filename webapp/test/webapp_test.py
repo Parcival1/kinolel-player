@@ -21,6 +21,7 @@ import glob
 import http.server
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -614,6 +615,15 @@ def update_server(version, port):
         def __init__(self, *a, **k):
             super().__init__(*a, directory=ordner, **k)
 
+        def copyfile(self, quelle, ziel):
+            # Setup gebremst schicken (rund 10 s), damit der Ladebalken lesbar ist
+            while True:
+                stueck = quelle.read(1024 * 1024)
+                if not stueck:
+                    break
+                ziel.write(stueck)
+                time.sleep(0.1)
+
         def log_message(self, *a):
             pass
     server = http.server.ThreadingHTTPServer(('127.0.0.1', port), Leise)
@@ -646,6 +656,15 @@ def auto_update():
             return
         alt_pid = proc.pid
         d.js("document.getElementById('kinolel-jetzt').click()")
+        menge, ende = '', time.time() + 12
+        while time.time() < ende and not menge:
+            time.sleep(0.5)
+            try:
+                lade = dialog_finden(PORT, 2)
+                menge = lade.js("(document.getElementById('menge')||{}).textContent") or '' if lade else ''
+            except Exception as e:  # Dialog wechselt gerade
+                print('Ladebalken noch nicht lesbar:', e)
+        merke('Update: Ladebalken mit Megabyte', re.fullmatch(r'\d+[.,]\d MB (von|of|/) \d+[.,]\d MB', menge.strip()), menge)
         ende = time.time() + 180
         while time.time() < ende and psutil.pid_exists(alt_pid):
             time.sleep(1)

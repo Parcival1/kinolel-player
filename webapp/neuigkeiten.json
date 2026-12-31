@@ -3,13 +3,16 @@
     {
       "version": "1.1",
       "de": [
-        "Filme und Serien in HDR sind auf Bildschirmen ohne HDR nicht mehr zu dunkel."
+        "Filme und Serien in HDR sind auf Bildschirmen ohne HDR nicht mehr zu dunkel.",
+        "Beim Aktualisieren siehst du jetzt, wie viel Megabyte schon geladen sind."
       ],
       "hu": [
-        "A HDR-es filmek és sorozatok HDR nélküli képernyőn már nem túl sötétek."
+        "A HDR-es filmek és sorozatok HDR nélküli képernyőn már nem túl sötétek.",
+        "Frissítéskor mostantól látod, hány megabájt töltődött már le."
       ],
       "en": [
-        "Movies and shows in HDR are no longer too dark on screens without HDR."
+        "Movies and shows in HDR are no longer too dark on screens without HDR.",
+        "While updating, you can now see how many megabytes have been downloaded."
       ]
     },
     {

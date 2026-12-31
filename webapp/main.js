@@ -100,7 +100,7 @@ function aufSpracheWarten(frist) {
 const TEXTE = {
   de: {
     updateTitel: 'Neue Version', updateText: 'KinoLel %1 ist da (installiert: %2). Jetzt aktualisieren?',
-    jetzt: 'Jetzt aktualisieren', spaeter: 'Später', laedt: 'KinoLel %1 wird geladen …',
+    jetzt: 'Jetzt aktualisieren', spaeter: 'Später', laedt: 'KinoLel %1 wird geladen …', menge: '%1 MB von %2 MB', mengeOhne: '%1 MB geladen',
     fehler: 'Das Update konnte nicht geladen werden. Bitte später noch einmal versuchen.',
     aktuell: 'KinoLel ist auf dem neuesten Stand.', ok: 'OK', portabel: 'Diese KinoLel-Version wurde ohne Installation gestartet. Die neue Version gibt es auf der Download-Seite.',
     downloadSeite: 'Download-Seite', neuTitel: 'Neu in KinoLel %1', verstanden: 'Verstanden',
@@ -108,7 +108,7 @@ const TEXTE = {
   },
   hu: {
     updateTitel: 'Új verzió', updateText: 'Elérhető a KinoLel %1 (telepítve: %2). Frissítsünk most?',
-    jetzt: 'Frissítés most', spaeter: 'Később', laedt: 'A KinoLel %1 letöltése folyamatban …',
+    jetzt: 'Frissítés most', spaeter: 'Később', laedt: 'A KinoLel %1 letöltése folyamatban …', menge: '%1 MB / %2 MB', mengeOhne: '%1 MB letöltve',
     fehler: 'A frissítést nem sikerült letölteni. Kérjük, próbáld újra később.',
     aktuell: 'A KinoLel naprakész.', ok: 'OK', portabel: 'Ez a KinoLel-verzió telepítés nélkül fut. Az új verzió a letöltési oldalon érhető el.',
     downloadSeite: 'Letöltési oldal', neuTitel: 'Újdonságok a KinoLel %1-ban', verstanden: 'Értem',
@@ -116,7 +116,7 @@ const TEXTE = {
   },
   en: {
     updateTitel: 'New version', updateText: 'KinoLel %1 is available (installed: %2). Update now?',
-    jetzt: 'Update now', spaeter: 'Later', laedt: 'Downloading KinoLel %1 …',
+    jetzt: 'Update now', spaeter: 'Later', laedt: 'Downloading KinoLel %1 …', menge: '%1 MB of %2 MB', mengeOhne: '%1 MB downloaded',
     fehler: 'The update could not be downloaded. Please try again later.',
     aktuell: 'KinoLel is up to date.', ok: 'OK', portabel: 'This KinoLel version runs without installation. Get the new version from the download page.',
     downloadSeite: 'Download page', neuTitel: 'New in KinoLel %1', verstanden: 'Got it',
@@ -405,14 +405,21 @@ async function installieren(eintrag, neu) {
     if (!antwort.ok) throw new Error('HTTP ' + antwort.status);
     const gesamt = Number(antwort.headers.get('content-length')) || 0;
     const datei = fs.createWriteStream(ziel);
-    let geladen = 0;
+    let geladen = 0, gezeigt = -1;
+    // „12,3 MB von 104,6 MB“ unter dem Balken (Lel 31.12.2026), neu gezeichnet je 0,1 MB
+    const mb = (b) => (b / 1e6).toLocaleString(sprache(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const leser = antwort.body.getReader();
     for (;;) {
       const { done, value } = await leser.read();
       if (done) break;
       datei.write(Buffer.from(value));
       geladen += value.length;
-      if (gesamt) dialogAnsicht?.webContents.send('kinolel-fortschritt', geladen / gesamt);
+      const zehntel = Math.floor(geladen / 1e5);
+      if (dialogAnsicht && (zehntel !== gezeigt || geladen === gesamt)) {
+        gezeigt = zehntel;
+        dialogAnsicht.webContents.send('kinolel-fortschritt', gesamt ? geladen / gesamt : null,
+          gesamt ? t('menge', mb(geladen), mb(gesamt)) : t('mengeOhne', mb(geladen)));
+      }
     }
     await new Promise((r) => datei.end(r));
     log('Update geladen:', ziel, geladen, 'Bytes');

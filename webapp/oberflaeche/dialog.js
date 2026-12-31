@@ -24,7 +24,9 @@ window.kinolel.inhalt(function (d) {
   var haupt = knoepfe.querySelector('.haupt') || knoepfe.querySelector('button');
   if (haupt) haupt.focus();
 });
-window.kinolel.fortschritt(function (anteil) {
+window.kinolel.fortschritt(function (anteil, menge) {
+  document.getElementById('menge').textContent = menge || '';
+  if (anteil === null) return; // Gesamtgröße unbekannt: nur die geladene Menge
   var f = document.getElementById('fortschritt');
   f.style.display = 'block';
   f.firstElementChild.style.width = Math.round(anteil * 100) + '%';
